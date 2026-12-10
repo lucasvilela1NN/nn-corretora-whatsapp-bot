@@ -335,20 +335,27 @@ app.get('/webhook', (req, res) => {
 app.post('/webhook', async (req, res) => {
   // Responder já à Meta para não haver reenvio por timeout
   res.sendStatus(200);
+  console.log('[Webhook] POST recebido:', JSON.stringify(req.body).slice(0, 800));
 
   try {
     const entry = req.body?.entry?.[0];
     const change = entry?.changes?.[0];
     const value = change?.value;
-    if (!value?.messages) return; // ex.: confirmação de leitura, status — ignorar
+    if (!value?.messages) {
+      console.log('[Webhook] POST sem mensagens (status/leitura?) — ignorado.');
+      return; // ex.: confirmação de leitura, status — ignorar
+    }
 
     for (const msg of value.messages) {
+      console.log('[Webhook] Mensagem de', msg.from, 'tipo', msg.type, 'texto:', (msg.text?.body || '').slice(0, 200));
       if (msg.type !== 'text') {
         await enviarMensagem(msg.from, 'Por aqui consigo responder a mensagens de texto. Escreve a tua resposta, por favor. 😊');
         continue;
       }
       const resposta = await processarMensagem(msg.from, msg.text?.body || '');
-      await enviarMensagem(msg.from, resposta);
+      console.log('[Webhook] Resposta preparada para', msg.from, ':', resposta.slice(0, 200));
+      const ok = await enviarMensagem(msg.from, resposta);
+      console.log('[Webhook] Envio para', msg.from, ok ? 'OK' : 'FALHOU');
     }
   } catch (err) {
     console.error('[Webhook] Erro ao processar:', err);
